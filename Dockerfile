@@ -6,7 +6,7 @@ LABEL maintainer=jon@jaggersoft.com
 # stage's instructions (comments and blank lines aside), so these unpinned
 # packages are as new as the last change to those instructions. To pick up
 # newer ones, eg a git security fix, bump APK_REFRESH.
-ARG APK_REFRESH=1
+ARG APK_REFRESH=2
 RUN apk --update --upgrade --no-cache add git
 
 # path_coverage measures which paths through each decision and method the
