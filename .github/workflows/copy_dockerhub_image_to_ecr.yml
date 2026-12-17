@@ -1,7 +1,15 @@
-name: Push badhaxr tagged image to ECR
+name: Copy a Docker Hub differ image to ECR
+
+# Copies cyberdojo/differ:<image_tag> from Docker Hub into ECR, digest unchanged,
+# so deploy-manually-to-aws-beta.yml can deploy a demo image that ECR no longer
+# holds, eg badhaxr or 38f3dc8 (see readme.md).
 
 on:
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Docker Hub tag of cyberdojo/differ to copy, eg badhaxr or 38f3dc8'
+        required: true
 
 env:
   AWS_ACCOUNT_ID:     ${{ vars.AWS_ACCOUNT_ID }}
@@ -12,7 +20,6 @@ jobs:
 
   setup:
     runs-on: ubuntu-latest
-    needs: []
     outputs:
       aws_account_id:           ${{ steps.vars.outputs.aws_account_id }}
       aws_region:               ${{ steps.vars.outputs.aws_region }}
@@ -23,13 +30,15 @@ jobs:
         id: vars
         run: |
           ECR_REGISTRY="${AWS_ECR_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-          echo "aws_account_id=${AWS_ACCOUNT_ID}"             >> ${GITHUB_OUTPUT}
-          echo "aws_region=${AWS_REGION}"                     >> ${GITHUB_OUTPUT}
-          echo "ecr_registry=${ECR_REGISTRY}"                 >> ${GITHUB_OUTPUT}
-          echo "gh_actions_iam_role_name=gh_actions_services" >> ${GITHUB_OUTPUT}          
+          {
+            echo "aws_account_id=${AWS_ACCOUNT_ID}"
+            echo "aws_region=${AWS_REGION}"
+            echo "ecr_registry=${ECR_REGISTRY}"
+            echo "gh_actions_iam_role_name=gh_actions_services"
+          } >> "${GITHUB_OUTPUT}"
 
 
-  push-badhaxr-to-ecr:
+  copy-image-to-ecr:
     runs-on: ubuntu-latest
     needs: [setup]
     permissions:
@@ -49,10 +58,13 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Create badhaxr image tag and push to ECR
+      - name: Copy image from Docker Hub to ECR
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          ECR_REGISTRY: ${{ needs.setup.outputs.ecr_registry }}
         run: |
-          DOCKERHUB_IMAGE_NAME=cyberdojo/differ:badhaxr
-          ECR_IMAGE_NAME="${{ needs.setup.outputs.ecr_registry }}/differ:badhaxr"
+          DOCKERHUB_IMAGE_NAME="cyberdojo/differ:${IMAGE_TAG}"
+          ECR_IMAGE_NAME="${ECR_REGISTRY}/differ:${IMAGE_TAG}"
           docker pull "${DOCKERHUB_IMAGE_NAME}"
           docker tag "${DOCKERHUB_IMAGE_NAME}" "${ECR_IMAGE_NAME}"
           docker push "${ECR_IMAGE_NAME}"
