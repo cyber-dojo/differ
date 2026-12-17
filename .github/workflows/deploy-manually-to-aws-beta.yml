@@ -20,6 +20,9 @@ jobs:
 
   variables:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     outputs:
       service_name: ${{ steps.vars.outputs.service_name }}
       image_tag: ${{ steps.vars.outputs.image_tag }}
@@ -40,7 +43,37 @@ jobs:
           echo "ecr_registry=${{ env.AWS_ECR_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com" 
           echo "aws_region=${{ env.AWS_REGION }}"                                               
           echo "gh_actions_iam_role_name=gh_actions_services"                                   
-        } >> ${GITHUB_OUTPUT}
+        } >> "${GITHUB_OUTPUT}"
+
+    - name: Configure AWS credentials
+      timeout-minutes: 2
+      uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
+      with:
+        role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/gh_actions_services
+        aws-region: ${{ env.AWS_REGION }}
+        role-session-name: ${{ github.event.repository.name }}
+        action-timeout-s: 45
+        retry-max-attempts: 3
+
+    # The deployment does not wait for the new task to start, so an image that
+    # ECR does not hold would fail only after the apply, and silently. ECS pulls
+    # with BatchGetImage, so this check asks ECR exactly what ECS will ask it.
+    - name: Fail unless ECR holds the image tag and digest
+      env:
+        IMAGE_TAG: ${{ inputs.image_tag }}
+        IMAGE_DIGEST: sha256:${{ inputs.image_fingerprint }}
+      run: |
+        response="$(aws ecr batch-get-image \
+          --registry-id "${AWS_ECR_ID}" \
+          --repository-name "${SERVICE_NAME}" \
+          --image-ids "imageTag=${IMAGE_TAG},imageDigest=${IMAGE_DIGEST}" \
+          --output json)"
+        if [ "$(jq '.images | length' <<< "${response}")" != "1" ]; then
+          echo "::error::ECR has no ${SERVICE_NAME}:${IMAGE_TAG}@${IMAGE_DIGEST}"
+          jq '.failures' <<< "${response}"
+          echo "If Docker Hub has it, run copy_dockerhub_image_to_ecr.yml first."
+          exit 1
+        fi
 
   deploy-to-aws-beta:
     needs: [variables]
