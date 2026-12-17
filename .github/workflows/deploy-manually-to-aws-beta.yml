@@ -60,6 +60,6 @@ jobs:
       kosli_host: ${{ vars.KOSLI_HOST }}
       kosli_org: cyber-dojo
       kosli_template_file: flow-templates/kosli-apply.yml
+      kosli_service_account: ${{ vars.KOSLI_SERVICE_ACCOUNT }}
     secrets:
-      kosli_api_token: ${{ secrets.KOSLI_API_TOKEN }}
       kosli_github_token: ${{ secrets.GITHUB_TOKEN }}

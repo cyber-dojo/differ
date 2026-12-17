@@ -20,7 +20,7 @@ The workflow to look in if you want to learn about [Kosli](https://app.kosli.com
 
 ## deploy-manually-to-aws-beta.yml 
 Deliberately run a non-compliant (but functional) artifact to https://beta.cyber-dojo.org for Kosli demo purposes.  
-This will create a new non-compliant snapshot in the [Kosli aws-beta Environment](https://app.kosli.com/cyber-dojo/environments/aws-prod/snapshots/)
+This will create a new non-compliant snapshot in the [Kosli aws-beta Environment](https://app.kosli.com/cyber-dojo/environments/aws-beta/snapshots/)
 
 ### An image with provenance that is non-compliant 
 Use the short-sha `38f3dc8`   
